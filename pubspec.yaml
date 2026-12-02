@@ -35,8 +35,18 @@ dependencies:
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
   gap: ^3.1.0
+  json_serializable: ^6.15.2
+  retrofit: ^4.9.0
+  logger: ^2.6.0
+  json_annotation: ^4.12.0
+  flutter_bloc: ^9.1.2
+  pretty_dio_logger: ^1.4.0
+
 
 dev_dependencies:
+  retrofit_generator: ^10.3.3
+  build_runner: ^2.17.1
+  json_serializable: ^6.15.2
   flutter_test:
     sdk: flutter
 
