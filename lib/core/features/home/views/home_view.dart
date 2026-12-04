@@ -13,6 +13,8 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 
+import '../widgets/card_widget.dart';
+
 class HomeView extends StatefulWidget {
   const HomeView({super.key});
 
@@ -22,38 +24,60 @@ class HomeView extends StatefulWidget {
 
 class _HomeViewState extends State<HomeView> {
   late TextEditingController _searchController;
-  late Future<List<Meals>> _futureMeal;
+
+  Future<List<Meals>>? _futureMeal;
+
   late Future<List<Categories>> _futureCategory;
-  List<Categories> categories =[] ;
-  Future<void> _loadCategories ()async{
-    _futureCategory =  ApiServices(
-        DioClient.createDio()
-    ).getCategories();
-    categories = await _futureCategory;
-    setState(() {
 
-    });
+  List<Categories> categories = [];
 
+  Future<void> _loadCategories() async {
+    try {
+      final api = ApiServices(DioClient.createDio());
+
+      _futureCategory = api.getCategories();
+
+      final result = await _futureCategory;
+
+      if (!mounted) return;
+
+      final firstCategory =
+      result.isNotEmpty ? result.first.strCategory : null;
+      final firstMealsFuture = firstCategory == null
+          ? null
+          : api.getMeals(firstCategory);
+      setState(() {
+        categories = result;
+        _futureMeal = firstMealsFuture;
+      });
+    } catch (e) {
+      debugPrint('Error Loading Categories: $e');
+    }
   }
 
-  // late final List<String> categories = [
-  //   "All",
-  //   "Compo",
-  //   "Sliders",
-  //   "Classic",
-  // ];
+  void _onCategorySelected(Categories category) {
+    final categoryName = category.strCategory;
+
+    if (categoryName == null) return;
+
+    final future = ApiServices(
+      DioClient.createDio(),
+    ).getMeals(categoryName);
+
+    setState(() {
+      _futureMeal = future;
+    });
+  }
 
   int selectedIndex = 0;
 
   @override
   void initState() {
     super.initState();
-    _searchController = TextEditingController();
-  _loadCategories();
-   // _futureMeal = ApiServices(
-   //   DioClient.createDio()
-   // ).getMeals();
 
+    _searchController = TextEditingController();
+
+    _loadCategories();
   }
 
   @override
@@ -68,7 +92,11 @@ class _HomeViewState extends State<HomeView> {
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.only(top: 50, left: 16, right: 10),
+            padding: const EdgeInsets.only(
+              top: 50,
+              left: 16,
+              right: 10,
+            ),
             child: Row(
               children: [
                 Hero(
@@ -101,6 +129,7 @@ class _HomeViewState extends State<HomeView> {
               ],
             ),
           ),
+
           Row(
             children: [
               const Gap(20),
@@ -110,7 +139,9 @@ class _HomeViewState extends State<HomeView> {
               ),
             ],
           ),
+
           const Gap(17),
+
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: TextFormFieldWidget(
@@ -119,36 +150,70 @@ class _HomeViewState extends State<HomeView> {
               prefixIcon: const Icon(Icons.search),
             ),
           ),
+
           const Gap(25),
-          CategoryWidget(categories: categories),
-          // Expanded(child: FutureBuilder(future: _futureMeal,
-          //     builder: (context, snapshot) {
-          //       if(snapshot.connectionState ==ConnectionState.waiting){
-          //         return Center(
-          //           child: CircularProgressIndicator(),
-          //         );
-          //       }
-          //       if(snapshot.hasError){
-          //         return Center(
-          //           child:
-          //           Text(snapshot.error.toString()),
-          //         );
-          //       }
-          //       final items= snapshot.data!.meals ??[] ;
-          //       if(items.isEmpty){
-          //         return Center(child: Text("none items here"),);
-          //       }
-          //       return  GridView.builder( itemCount: items.length,
-          //                   gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2,childAspectRatio: 0.7,mainAxisSpacing: 10,crossAxisSpacing: 10),
-          //
-          //                   padding: EdgeInsets.only(top: 10,left: 10,right: 10),
-          //                   itemBuilder:(context, index) {
-          //                     return CardWidget(rate: 7.9,
-          //                         name: items[index].strMeal?? "none",
-          //                         description: items[index].strCountry?? "none",
-          //                         image: items[index].strMealThumb??AppAssets.burger1);
-          //                   },);
-          //     },))
+
+          CategoryWidget(
+            categories: categories,
+            onCategorySelected: _onCategorySelected,
+          ),
+
+          Expanded(
+            child: _futureMeal == null
+                ? const Center(
+              child: CircularProgressIndicator(),
+            )
+                : FutureBuilder<List<Meals>>(
+              future: _futureMeal,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState ==
+                    ConnectionState.waiting) {
+                  return const Center(
+                    child: CircularProgressIndicator(),
+                  );
+                }
+
+                if (snapshot.hasError) {
+                  return Center(
+                    child: Text(snapshot.error.toString()),
+                  );
+                }
+
+                final items = snapshot.data ?? [];
+
+                if (items.isEmpty) {
+                  return const Center(
+                    child: Text("No meals found"),
+                  );
+                }
+
+                return GridView.builder(
+                  itemCount: items.length,
+                  gridDelegate:
+                  const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 2,
+                    childAspectRatio: 0.7,
+                    mainAxisSpacing: 10,
+                    crossAxisSpacing: 10,
+                  ),
+                  padding: const EdgeInsets.only(
+                    top: 10,
+                    left: 10,
+                    right: 10,
+                  ),
+                  itemBuilder: (context, index) {
+                    return CardWidget(
+                      rate: 7.9,
+                      name: items[index].strMeal ?? "none",
+                      description: items[index].strCountry ?? "none",
+                      image: items[index].strMealThumb ??
+                          AppAssets.burger1,
+                    );
+                  },
+                );
+              },
+            ),
+          ),
         ],
       ),
     );
